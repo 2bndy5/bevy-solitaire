@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use crate::{
-    layout::Layout,
+    layout::{Insets, Layout},
     settings::{Settings, StockSide},
     state::GameState,
     table::Table,
@@ -136,6 +136,7 @@ fn camera_transform(distance: f32, tilt: f32) -> Transform {
 /// table fits.
 fn fit_to_window(
     window: Single<Ref<Window>, With<PrimaryWindow>>,
+    insets: Res<Insets>,
     table: Res<Table>,
     settings: Res<Settings>,
     mut layout: ResMut<Layout>,
@@ -146,18 +147,33 @@ fn fit_to_window(
         return;
     }
     let mirrored = settings.stock_side == StockSide::Right;
-    let new_layout = Layout::for_window(table.0.kind, size).with_mirror(mirrored);
+    let new_layout = Layout::for_window(table.0.kind, size, *insets).with_mirror(mirrored);
     if *layout != new_layout {
         *layout = new_layout;
     }
-    if !window.is_changed() && !layout.is_changed() {
+    if !window.is_changed() && !layout.is_changed() && !insets.is_changed() {
         return;
     }
-    let aspect = size.x / size.y;
+    **camera = fit_camera(size, *insets, &layout);
+}
+
+/// The camera's transform that fits `layout`'s table in the part of a `window` (in logical
+/// pixels) the HUD's bars leave uncovered (`insets`).
+fn fit_camera(window: Vec2, insets: Insets, layout: &Layout) -> Transform {
+    let area = insets.area(window);
     let half_fov = (CAMERA_FOV / 2.0).tan();
-    let half = layout.size / 2.0;
+    // Half the table must span half the area, which is this share of the window.
+    let half = layout.size / 2.0 * (window / area);
+    let aspect = window.x / window.y;
     let distance = (half.y / half_fov).max(half.x / (half_fov * aspect));
-    **camera = camera_transform(distance, layout.camera_tilt);
+    // Shift the view so the table's center lands in the middle of the area. On screen, right is
+    // +x on the table and down is -y.
+    let units_per_px = 2.0 * distance * half_fov / window.y;
+    let offset = insets.center_offset() * units_per_px;
+    let target = to_world(Vec2::new(-offset.x, offset.y), 0.0);
+    let mut transform = camera_transform(distance, layout.camera_tilt);
+    transform.translation += target;
+    transform
 }
 
 /// Where the pointer at `viewport_pos` meets a horizontal plane `height` above the table, in table

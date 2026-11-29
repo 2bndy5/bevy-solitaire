@@ -8,20 +8,24 @@ It grew out of [bevy-52-card-pickup], reusing its free
 [asset pack of hand-drawn cards][card-assets-link], card model, menus and build setup.
 
 Besides those hand-drawn cards, the settings offer four more decks (Modern and Large print, each
-light or dark) and four more card backs. They're drawn by [`tools/generate_decks.py`](tools/generate_decks.py)
+light or dark) and four more card backs. Their faces carry a big rank and suit side by side along
+the top edge, so both stay readable in a fanned pile. They're drawn by [`tools/generate_decks.py`](tools/generate_decks.py)
 (Python with Pillow) from vector shapes, along with the "A" that marks foundation outlines
-(`assets/slots/foundation.png`); re-run it from the repository root after changing it.
+(`assets/slots/foundation.png`) and the circling arrows that mark a stock that turns the waste back
+over (`assets/slots/recycle.png`); re-run it from the repository root after changing it.
 
 ## How to play
 
 Pick a game from the main menu. Your last game of each kind is saved as you play, so picking that
-game again carries on where you left off (the menu shows its moves and time). Press the house
-button in the top bar to return to the main menu at any time.
+game again carries on where you left off (the menu shows its moves and time). The app bar along
+the top names the game in play; press its house button to return to the main menu at any time.
+The action bar (along the bottom when the window is tall, down the stock's side when it's wide) has
+the move count, the clock, and the "Undo", "Undo all" and "New Game" buttons.
 
-Press the question mark button in the top bar for how to play the current game; it also pops up
+Press the question mark button in the app bar for how to play the current game; it also pops up
 the first time you play each game. In games that can get stuck (like Golf), a pop-up tells you when no
 moves are left, with buttons to undo, deal again or go home. "Undo" (or Ctrl+Z, Cmd+Z or U) takes
-back one move; "Undo all" (the double arrow) puts the cards back as they were dealt, and can itself
+back one move; "Undo all" puts the cards back as they were dealt, and can itself
 be undone. Spider's tile on the main menu opens a choice of one, two or four
 suits.
 
@@ -34,8 +38,8 @@ the source code and ways to support the project.
 - Build the four foundations (top right) up by suit, from Ace to King.
 - Build the seven tableau piles down in alternating colors (red on black, black on red).
   Only a King may be placed on an empty tableau pile.
-- Click the stock (top left) to draw a card. When the stock is empty, click it to turn the waste
-  pile back over.
+- Click the stock (top left) to draw a card. When the stock is empty (its outline shows circling
+  arrows), click it to turn the waste pile back over.
 - Drag a card (and any cards on top of it) to move it.
 - Click (or tap) a card to move it, and any cards on top of it, to the first place it fits: a
   foundation if it can go there, otherwise the next tableau column (to the right, wrapping around)
@@ -142,7 +146,7 @@ Run the tests for the game rules with `cargo test`.
 | `src/layout.rs` | Where piles and cards sit on the table, and pointer hit-testing.        |
 | `src/scene.rs`  | The 3D scene: tilted camera, lighting and the felt table.               |
 | `src/table.rs`  | Bevy systems: dealing, card animation, dragging and the HUD.            |
-| `src/hud.rs`    | Move count, game clock, and the top bar's buttons.                      |
+| `src/hud.rs`    | The app bar, and the action bar with the move count, clock and buttons. |
 | `src/celebrate.rs` | The win celebration.                                                 |
 | `src/menu.rs`   | The main menu, and the win, best times and about screens.              |
 | `src/progress.rs` | Saving and resuming the last game of each kind.                       |

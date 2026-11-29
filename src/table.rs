@@ -10,7 +10,7 @@ use crate::{
     game::{Game, Outline, Pile},
     games::GameKind,
     hud::{GameClock, Undo, UndoRequested},
-    layout::{HUD_HEIGHT_PX, Layout},
+    layout::{Insets, Layout},
     menu::Popup,
     progress,
     scene::{TableCamera, pointer_on_plane, to_table, to_world},
@@ -79,6 +79,8 @@ struct CardAssets {
     slot: Handle<StandardMaterial>,
     /// The outline of a pile built up from Ace, marked with an "A".
     ace_slot: Handle<StandardMaterial>,
+    /// The outline of a stock that recycles the waste, marked with circling arrows.
+    recycle_slot: Handle<StandardMaterial>,
 }
 
 /// Maps each card to the entity that renders it.
@@ -240,6 +242,12 @@ fn load_card_assets(
             perceptual_roughness: 1.0,
             ..default()
         }),
+        recycle_slot: materials.add(StandardMaterial {
+            base_color: settings.table.outline(),
+            base_color_texture: Some(asset_server.load("slots/recycle.png")),
+            perceptual_roughness: 1.0,
+            ..default()
+        }),
     });
 }
 
@@ -261,7 +269,7 @@ fn apply_settings(
             face.base_color_texture = Some(asset_server.load(settings.deck.face_path(card)));
         }
     }
-    for slot in [&assets.slot, &assets.ace_slot] {
+    for slot in [&assets.slot, &assets.ace_slot, &assets.recycle_slot] {
         if let Some(mut slot) = materials.get_mut(slot) {
             slot.base_color = settings.table.outline();
         }
@@ -292,6 +300,7 @@ fn deal(
     mut commands: Commands,
     old_table: Query<Entity, OnTable>,
     window: Single<&Window, With<PrimaryWindow>>,
+    insets: Res<Insets>,
     assets: Res<CardAssets>,
     next: Res<NextDeal>,
     settings: Res<Settings>,
@@ -322,7 +331,7 @@ fn deal(
     table.0 = game;
     *clock = GameClock::resumed(seconds);
     let mirrored = settings.stock_side == StockSide::Right;
-    let new_layout = Layout::for_window(kind, window.size()).with_mirror(mirrored);
+    let new_layout = Layout::for_window(kind, window.size(), *insets).with_mirror(mirrored);
     if *layout != new_layout {
         *layout = new_layout;
     }
@@ -334,6 +343,7 @@ fn deal(
             MeshMaterial3d(match table.0.rules().outline(pile) {
                 Outline::Plain => assets.slot.clone(),
                 Outline::Ace => assets.ace_slot.clone(),
+                Outline::Recycle => assets.recycle_slot.clone(),
             }),
             Transform::from_translation(to_world(layout.pile_origin(pile), 0.1))
                 .with_rotation(card_rotation(true))
@@ -422,6 +432,7 @@ fn read_pointer(
 #[allow(clippy::too_many_arguments)]
 fn pointer_input(
     window: Single<&Window, With<PrimaryWindow>>,
+    insets: Res<Insets>,
     camera: Single<(&Camera, &GlobalTransform), With<TableCamera>>,
     mouse: Res<ButtonInput<MouseButton>>,
     touches: Res<Touches>,
@@ -441,7 +452,7 @@ fn pointer_input(
     let on_plane = |pos: Vec2, height: f32| pointer_on_plane(camera, camera_transform, pos, height);
     let (pressed, released, current) = read_pointer(&window, &mouse, &touches);
 
-    let pressed = pressed.filter(|pos| pos.y > HUD_HEIGHT_PX);
+    let pressed = pressed.filter(|&pos| insets.uncovered(window.size(), pos));
     if let Some(pos) = pressed
         && let Some(point) = on_plane(pos, REST_HEIGHT)
     {

@@ -3,7 +3,7 @@ use bevy::{prelude::*, ui_widgets::Button};
 
 use crate::{
     games::GameKind,
-    hud::{Undo, UndoRequested, format_duration},
+    hud::{APP_BAR_ROOM_PX, Undo, UndoRequested, format_duration},
     links::{self, Link},
     progress,
     state::GameState,
@@ -14,7 +14,7 @@ use crate::{
 
 const FONT_PATH: &str = "fonts/UbuntuNerdFont-Medium.ttf";
 /// The color of buttons.
-const BUTTON_COLOR: Color = Color::srgb(0.125, 0.6, 0.125);
+pub const BUTTON_COLOR: Color = Color::srgb(0.125, 0.6, 0.125);
 /// The color of a button that isn't selected (e.g. the other games on the stats screen).
 const UNSELECTED_COLOR: Color = Color::srgb(0.25, 0.27, 0.26);
 /// The color that picks out a new best time.
@@ -132,7 +132,11 @@ fn overlay(commands: &mut Commands, state: GameState, dim: f32) -> Entity {
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 flex_direction: FlexDirection::Column,
-                padding: UiRect::all(Val::Px(16.0)),
+                // Clear of the app bar along the top.
+                padding: UiRect {
+                    top: Val::Px(APP_BAR_ROOM_PX),
+                    ..UiRect::all(Val::Px(16.0))
+                },
                 ..default()
             },
             BackgroundColor(Color::BLACK.with_alpha(dim)),
@@ -594,7 +598,8 @@ fn popup_panel(commands: &mut Commands, popup: Popup) -> Entity {
                 ..default()
             },
             BackgroundColor(Color::BLACK.with_alpha(0.6)),
-            GlobalZIndex(3),
+            // Above the app bar and the settings panel.
+            GlobalZIndex(4),
             DespawnOnExit(popup),
         ))
         .with_children(|root| {

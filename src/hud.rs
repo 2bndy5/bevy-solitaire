@@ -1,16 +1,15 @@
-//! The heads-up display: move count, game clock, and the game buttons (home, how to play,
-//! settings, undo, undo all and new game).
-use bevy::{prelude::*, window::PrimaryWindow};
+//! The heads-up display: an app bar along the top with the title and the home, how to play and
+//! settings buttons, and (during a game) an action bar with the move count, game clock, and the
+//! undo, undo all and new game buttons.
+use bevy::{prelude::*, ui_widgets::Button, window::PrimaryWindow};
 
 use crate::{
-    menu::{MenuAction, button_node, font},
-    settings::SettingsButton,
+    layout::{Insets, Layout},
+    menu::{BUTTON_COLOR, MenuAction, button_node, font},
+    settings::{Settings, SettingsButton, StockSide},
     state::GameState,
     table::Table,
 };
-
-/// Windows narrower than this (in logical pixels) show only icons on the HUD's buttons.
-const NARROW_HUD_PX: f32 = 560.0;
 
 /// Time played on the current game.
 ///
@@ -72,50 +71,111 @@ pub enum Undo {
 #[derive(Resource, Default)]
 pub struct UndoRequested(pub Option<Undo>);
 
+/// The text in the app bar: the app's name, and the game's while one is on the table.
+#[derive(Component)]
+struct AppTitle;
+
+/// The app bar along the top of the window.
+#[derive(Component)]
+struct AppBar;
+
+/// The action bar: along the bottom of portrait windows, down the left of landscape ones.
+#[derive(Component)]
+struct ActionBar;
+
+/// App bar buttons only shown while a game is on the table.
+#[derive(Component)]
+struct InGameOnly;
+
 #[derive(Component)]
 struct MovesText;
-
-/// A button label that shrinks to just its icon on narrow windows.
-#[derive(Component)]
-struct ResponsiveLabel {
-    icon: &'static str,
-    words: &'static str,
-}
-
-impl ResponsiveLabel {
-    fn text(&self, narrow: bool) -> String {
-        if narrow || self.words.is_empty() {
-            self.icon.to_string()
-        } else {
-            format!("{} {}", self.icon, self.words)
-        }
-    }
-}
-
-/// A HUD button with a [`ResponsiveLabel`], tagged with `marker`.
-fn hud_button(label: ResponsiveLabel, font: TextFont, marker: impl Bundle) -> impl Bundle {
-    (
-        button_node(UiRect::axes(Val::Px(10.0), Val::Px(6.0))),
-        marker,
-        children![(
-            Text::new(label.text(false)),
-            TextColor(Color::WHITE),
-            TextLayout::no_wrap(),
-            font,
-            label,
-        )],
-    )
-}
 
 #[derive(Component)]
 struct ClockText;
 
-/// The moves and time texts.
-type StatsText = Or<(With<MovesText>, With<ClockText>)>;
-
 /// Holds the moves and time.
 #[derive(Component)]
 struct StatsBox;
+
+/// Holds the action bar's buttons.
+#[derive(Component)]
+struct ActionButtons;
+
+/// Room (in UI pixels) that screens and panels leave along the top for the app bar.
+pub const APP_BAR_ROOM_PX: f32 = 56.0;
+
+/// The app's name, shown in the app bar.
+const APP_NAME: &str = "Solitaire";
+/// The color behind the app and action bars.
+const BAR_COLOR: Color = Color::srgba(0.0, 0.0, 0.0, 0.35);
+
+/// The app bar's title: the app's name, followed by the game's while one is on the table
+/// (`game`). Short titles drop the app's name.
+pub fn title(game: Option<&str>, short: bool) -> String {
+    match game {
+        Some(game) if short => game.to_string(),
+        Some(game) => format!("{APP_NAME} - {game}"),
+        None => APP_NAME.to_string(),
+    }
+}
+
+/// Whether a game is on the table (being dealt, played or celebrated) in `state`.
+fn in_game(state: GameState) -> bool {
+    matches!(state, GameState::Deal | GameState::Play | GameState::Win)
+}
+
+/// An icon-only app bar button, tagged with `marker`.
+fn icon_button(icon: &'static str, font: TextFont, marker: impl Bundle) -> impl Bundle {
+    (
+        button_node(UiRect::axes(Val::Px(10.0), Val::Px(6.0))),
+        marker,
+        children![(
+            Text::new(icon),
+            TextColor(Color::WHITE),
+            TextLayout::no_wrap(),
+            font,
+        )],
+    )
+}
+
+/// An action bar button: `icon` above `label`, tagged with `marker`.
+fn action_button(
+    icon: &'static str,
+    label: &'static str,
+    icon_font: TextFont,
+    label_font: TextFont,
+    marker: impl Bundle,
+) -> impl Bundle {
+    (
+        Button,
+        Node {
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            min_width: Val::Px(76.0),
+            row_gap: Val::Px(2.0),
+            padding: UiRect::axes(Val::Px(8.0), Val::Px(6.0)),
+            border_radius: BorderRadius::all(Val::Px(8.0)),
+            ..default()
+        },
+        BackgroundColor(BUTTON_COLOR),
+        marker,
+        children![
+            (
+                Text::new(icon),
+                TextColor(Color::WHITE),
+                TextLayout::no_wrap(),
+                icon_font,
+            ),
+            (
+                Text::new(label),
+                TextColor(Color::WHITE),
+                TextLayout::no_wrap(),
+                label_font,
+            ),
+        ],
+    )
+}
 
 pub struct HudPlugin;
 
@@ -123,34 +183,94 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameClock>()
             .init_resource::<UndoRequested>()
-            .add_systems(Startup, spawn_hud)
+            .init_resource::<Insets>()
+            .add_systems(Startup, spawn_bars)
             .add_systems(OnExit(GameState::Play), pause_clock)
             .add_systems(
                 Update,
-                (start_clock.run_if(in_state(GameState::Play)), update_hud).chain(),
+                (start_clock.run_if(in_state(GameState::Play)), update_stats).chain(),
             )
-            .add_systems(Update, fit_labels);
+            .add_systems(Update, (arrange_bars, measure_bars).chain());
     }
 }
 
-fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
-    let text_font = font(&asset_server, 20.0);
-    let button_font = font(&asset_server, 18.0);
+fn spawn_bars(mut commands: Commands, asset_server: Res<AssetServer>) {
+    let title_font = font(&asset_server, 22.0);
+    let icon_font = font(&asset_server, 20.0);
+    let label_font = font(&asset_server, 15.0);
+    let stats_font = font(&asset_server, 17.0);
     commands.spawn((
+        AppBar,
         Node {
+            position_type: PositionType::Absolute,
+            top: Val::Px(0.0),
+            left: Val::Px(0.0),
             width: Val::Percent(100.0),
-            padding: UiRect::axes(Val::Px(12.0), Val::Px(5.0)),
-            justify_content: JustifyContent::SpaceBetween,
+            padding: UiRect::axes(Val::Px(10.0), Val::Px(6.0)),
             align_items: AlignItems::Center,
             column_gap: Val::Px(8.0),
             ..default()
         },
+        BackgroundColor(BAR_COLOR),
+        // Above the main menu and other screens, below the settings panel and pop-ups.
+        GlobalZIndex(2),
+        children![
+            icon_button(
+                // embedded the FontAwesome house icon via unicode code-point
+                "\u{F015}",
+                icon_font.clone(),
+                (MenuAction::Home, InGameOnly)
+            ),
+            (
+                Node {
+                    flex_grow: 1.0,
+                    // Let the title shrink (and clip) rather than push the buttons off screen.
+                    min_width: Val::Px(0.0),
+                    overflow: Overflow::clip_x(),
+                    padding: UiRect::horizontal(Val::Px(4.0)),
+                    ..default()
+                },
+                children![(
+                    Text::new(APP_NAME),
+                    TextColor(Color::WHITE),
+                    TextLayout::no_wrap(),
+                    title_font,
+                    AppTitle,
+                )],
+            ),
+            icon_button(
+                // embedded the FontAwesome question icon via unicode code-point
+                "\u{F128}",
+                icon_font.clone(),
+                (MenuAction::HowToPlay, InGameOnly)
+            ),
+            icon_button(
+                // embedded the FontAwesome cog icon via unicode code-point
+                "\u{F013}",
+                icon_font.clone(),
+                SettingsButton
+            ),
+        ],
+    ));
+    commands.spawn((
+        ActionBar,
+        Node {
+            position_type: PositionType::Absolute,
+            padding: UiRect::all(Val::Px(8.0)),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            column_gap: Val::Px(8.0),
+            row_gap: Val::Px(8.0),
+            display: Display::None,
+            ..default()
+        },
+        BackgroundColor(BAR_COLOR),
         children![
             (
-                // Moves and time: side by side, or one above the other on narrow windows (see
-                // `fit_labels`).
                 Node {
-                    column_gap: Val::Px(14.0),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: Val::Px(2.0),
                     ..default()
                 },
                 StatsBox,
@@ -159,7 +279,7 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
                         Text::new("Moves 0"),
                         TextColor(Color::WHITE),
                         TextLayout::no_wrap(),
-                        text_font.clone(),
+                        stats_font.clone(),
                         MovesText
                     ),
                     (
@@ -167,7 +287,7 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
                         Text::new("\u{F017} 0:00"),
                         TextColor(Color::WHITE),
                         TextLayout::no_wrap(),
-                        text_font,
+                        stats_font,
                         ClockText
                     ),
                 ],
@@ -175,61 +295,33 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
             (
                 Node {
                     column_gap: Val::Px(8.0),
+                    row_gap: Val::Px(8.0),
                     ..default()
                 },
+                ActionButtons,
                 children![
-                    hud_button(
-                        // embedded the FontAwesome house icon via unicode code-point
-                        ResponsiveLabel {
-                            icon: "\u{F015}",
-                            words: ""
-                        },
-                        button_font.clone(),
-                        MenuAction::Home
-                    ),
-                    hud_button(
-                        // embedded the FontAwesome question icon via unicode code-point
-                        ResponsiveLabel {
-                            icon: "\u{F128}",
-                            words: ""
-                        },
-                        button_font.clone(),
-                        MenuAction::HowToPlay
-                    ),
-                    hud_button(
-                        // embedded the FontAwesome cog icon via unicode code-point
-                        ResponsiveLabel {
-                            icon: "\u{F013}",
-                            words: ""
-                        },
-                        button_font.clone(),
-                        SettingsButton
-                    ),
-                    hud_button(
+                    action_button(
                         // embedded the FontAwesome undo icon via unicode code-point
-                        ResponsiveLabel {
-                            icon: "\u{F0E2}",
-                            words: "Undo"
-                        },
-                        button_font.clone(),
+                        "\u{F0E2}",
+                        "Undo",
+                        icon_font.clone(),
+                        label_font.clone(),
                         MenuAction::Undo
                     ),
-                    hud_button(
+                    action_button(
                         // embedded the FontAwesome fast-backward icon via unicode code-point
-                        ResponsiveLabel {
-                            icon: "\u{F049}",
-                            words: ""
-                        },
-                        button_font.clone(),
+                        "\u{F049}",
+                        "Undo all",
+                        icon_font.clone(),
+                        label_font.clone(),
                         MenuAction::UndoAll
                     ),
-                    hud_button(
+                    action_button(
                         // embedded the FontAwesome plus icon via unicode code-point
-                        ResponsiveLabel {
-                            icon: "\u{F067}",
-                            words: "New Game"
-                        },
-                        button_font,
+                        "\u{F067}",
+                        "New Game",
+                        icon_font,
+                        label_font,
                         MenuAction::NewGame
                     ),
                 ],
@@ -238,33 +330,100 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 }
 
-/// Shortens the button labels on narrow windows, so the HUD fits on one line.
-fn fit_labels(
-    window: Single<&Window, (With<PrimaryWindow>, Changed<Window>)>,
-    mut labels: Query<(&ResponsiveLabel, &mut Text)>,
-    mut stats_box: Single<&mut Node, With<StatsBox>>,
-    mut stats_fonts: Query<&mut TextFont, StatsText>,
+/// Fits the bars to the window and the game: the title names the game being played (shortened on
+/// portrait windows), the in-game buttons and the action bar show only while a game is on the
+/// table, and the action bar runs along the bottom of portrait windows or down the side of
+/// landscape ones that the stock is on.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn arrange_bars(
+    window: Single<Ref<Window>, With<PrimaryWindow>>,
+    state: Res<State<GameState>>,
+    table: Res<Table>,
+    settings: Res<Settings>,
+    mut title_text: Single<&mut Text, With<AppTitle>>,
+    mut in_game_only: Query<&mut Node, (With<InGameOnly>, Without<ActionBar>)>,
+    mut action_bar: Single<
+        &mut Node,
+        (With<ActionBar>, Without<InGameOnly>, Without<ActionButtons>),
+    >,
+    mut buttons: Single<&mut Node, (With<ActionButtons>, Without<InGameOnly>, Without<ActionBar>)>,
 ) {
-    let narrow = window.width() < NARROW_HUD_PX;
-    for (label, mut text) in &mut labels {
-        let wanted = label.text(narrow);
-        if text.0 != wanted {
-            text.0 = wanted;
-        }
+    if !window.is_changed() && !state.is_changed() && !table.is_changed() && !settings.is_changed()
+    {
+        return;
     }
-    // Stack the moves and time on narrow windows, to leave room for the buttons.
-    let direction = if narrow {
-        FlexDirection::Column
+    let playing = in_game(*state.get());
+    let portrait = Layout::is_portrait(window.size());
+    let wanted = title(playing.then(|| table.0.kind.name()), portrait);
+    if title_text.0 != wanted {
+        title_text.0 = wanted;
+    }
+    let display = if playing {
+        Display::Flex
     } else {
-        FlexDirection::Row
+        Display::None
     };
-    if stats_box.flex_direction != direction {
-        stats_box.flex_direction = direction;
+    for mut node in &mut in_game_only {
+        node.display = display;
     }
-    let size = FontSize::Px(if narrow { 15.0 } else { 20.0 });
-    for mut font in &mut stats_fonts {
-        if font.font_size != size {
-            font.font_size = size;
+
+    let bar = &mut **action_bar;
+    bar.display = display;
+    if portrait {
+        bar.top = Val::Auto;
+        bar.bottom = Val::Px(0.0);
+        bar.left = Val::Px(0.0);
+        bar.right = Val::Auto;
+        bar.width = Val::Percent(100.0);
+        bar.height = Val::Auto;
+        bar.flex_direction = FlexDirection::Row;
+        buttons.flex_direction = FlexDirection::Row;
+    } else {
+        // `measure_bars` puts its top just below the app bar. It sits on the stock's side, near
+        // the piles that are clicked most.
+        bar.bottom = Val::Px(0.0);
+        (bar.left, bar.right) = match settings.stock_side {
+            StockSide::Left => (Val::Px(0.0), Val::Auto),
+            StockSide::Right => (Val::Auto, Val::Px(0.0)),
+        };
+        bar.width = Val::Auto;
+        bar.height = Val::Auto;
+        bar.flex_direction = FlexDirection::ColumnReverse;
+        buttons.flex_direction = FlexDirection::Column;
+    }
+}
+
+/// Records how much of the window the bars cover, in [`Insets`], and keeps the landscape action
+/// bar below the app bar.
+fn measure_bars(
+    window: Single<&Window, With<PrimaryWindow>>,
+    ui_scale: Res<UiScale>,
+    app_bar: Single<&ComputedNode, With<AppBar>>,
+    action_bar: Single<(&ComputedNode, &mut Node), With<ActionBar>>,
+    mut insets: ResMut<Insets>,
+) {
+    let to_logical = 1.0 / window.scale_factor();
+    let top = app_bar.size().y * to_logical;
+    let (computed, mut node) = action_bar.into_inner();
+    let size = computed.size() * to_logical;
+    let shown = node.display != Display::None;
+    let portrait = node.flex_direction == FlexDirection::Row;
+    let side = if shown && !portrait { size.x } else { 0.0 };
+    let on_right = node.right == Val::Px(0.0) && !portrait;
+    let measured = Insets {
+        top,
+        left: if on_right { 0.0 } else { side },
+        right: if on_right { side } else { 0.0 },
+        bottom: if shown && portrait { size.y } else { 0.0 },
+    };
+    if *insets != measured {
+        *insets = measured;
+    }
+    if !portrait {
+        // `top` is in logical window pixels, `Val::Px` in UI pixels.
+        let below_app_bar = Val::Px(top / ui_scale.0);
+        if node.top != below_app_bar {
+            node.top = below_app_bar;
         }
     }
 }
@@ -280,7 +439,7 @@ fn pause_clock(time: Res<Time>, mut clock: ResMut<GameClock>) {
     clock.pause(time.elapsed_secs_f64());
 }
 
-fn update_hud(
+fn update_stats(
     table: Res<Table>,
     time: Res<Time>,
     clock: Res<GameClock>,
@@ -302,6 +461,14 @@ fn update_hud(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn titles_name_the_game() {
+        assert_eq!(title(None, false), "Solitaire");
+        assert_eq!(title(None, true), "Solitaire");
+        assert_eq!(title(Some("Klondike"), false), "Solitaire - Klondike");
+        assert_eq!(title(Some("Klondike"), true), "Klondike");
+    }
 
     #[test]
     fn formats_durations() {
