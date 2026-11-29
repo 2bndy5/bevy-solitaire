@@ -79,6 +79,8 @@ struct CardAssets {
     slot: Handle<StandardMaterial>,
     /// The outline of a pile built up from Ace, marked with an "A".
     ace_slot: Handle<StandardMaterial>,
+    /// The outline of a stock that recycles the waste, marked with circling arrows.
+    recycle_slot: Handle<StandardMaterial>,
 }
 
 /// Maps each card to the entity that renders it.
@@ -240,6 +242,12 @@ fn load_card_assets(
             perceptual_roughness: 1.0,
             ..default()
         }),
+        recycle_slot: materials.add(StandardMaterial {
+            base_color: settings.table.outline(),
+            base_color_texture: Some(asset_server.load("slots/recycle.png")),
+            perceptual_roughness: 1.0,
+            ..default()
+        }),
     });
 }
 
@@ -261,7 +269,7 @@ fn apply_settings(
             face.base_color_texture = Some(asset_server.load(settings.deck.face_path(card)));
         }
     }
-    for slot in [&assets.slot, &assets.ace_slot] {
+    for slot in [&assets.slot, &assets.ace_slot, &assets.recycle_slot] {
         if let Some(mut slot) = materials.get_mut(slot) {
             slot.base_color = settings.table.outline();
         }
@@ -335,6 +343,7 @@ fn deal(
             MeshMaterial3d(match table.0.rules().outline(pile) {
                 Outline::Plain => assets.slot.clone(),
                 Outline::Ace => assets.ace_slot.clone(),
+                Outline::Recycle => assets.recycle_slot.clone(),
             }),
             Transform::from_translation(to_world(layout.pile_origin(pile), 0.1))
                 .with_rotation(card_rotation(true))

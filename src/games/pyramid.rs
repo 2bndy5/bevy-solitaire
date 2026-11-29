@@ -92,9 +92,13 @@ impl Rules for Pyramid {
         *board.pile_mut(Pile::Stock) = deck.into_iter().map(Slot::down).collect();
     }
 
-    /// The discard pile takes any card, so it isn't marked as built up from Ace.
-    fn outline(&self, _pile: Pile) -> Outline {
-        Outline::Plain
+    /// The discard pile takes any card, so it isn't marked as built up from Ace. The stock turns
+    /// the waste back over (see [`Rules::draw`]).
+    fn outline(&self, pile: Pile) -> Outline {
+        match pile {
+            Pile::Stock => Outline::Recycle,
+            _ => Outline::Plain,
+        }
     }
 
     fn shape(&self) -> Shape {
@@ -300,6 +304,12 @@ mod tests {
         );
         assert!(!game.selects_on_tap(Pile::Tableau(15), 0), "covered");
         assert_eq!(game.find(two), Some((Pile::Tableau(15), 0)));
+    }
+
+    #[test]
+    fn outline_marks_recycling_stock() {
+        assert_eq!(Pyramid.outline(Pile::Stock), Outline::Recycle);
+        assert_eq!(Pyramid.outline(DISCARD), Outline::Plain);
     }
 
     #[test]

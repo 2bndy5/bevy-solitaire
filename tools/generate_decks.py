@@ -402,9 +402,9 @@ def make_back(back: Back) -> Image.Image:
     return image.resize((WIDTH, HEIGHT), Image.LANCZOS)
 
 
-def make_foundation_slot() -> Image.Image:
-    """A white slot with a faint border and a large "A": multiplied by the table's outline color,
-    it marks the piles that are built up from Ace."""
+def slot(mark: str, size: float) -> Image.Image:
+    """A white slot with a faint border and `mark` (text, `size` pixels tall at the final size) in
+    the middle. Multiplied by the table's outline color, the mark says what the pile is for."""
     image = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(image)
     shade = (185, 185, 185)
@@ -412,8 +412,19 @@ def make_foundation_slot() -> Image.Image:
     draw.rounded_rectangle(
         (inset, inset, W - inset, H - inset), radius=18 * SCALE, outline=shade, width=4 * SCALE
     )
-    draw.text((W / 2, H / 2), "A", fill=shade, font=font(150 * SCALE), anchor="mm")
+    draw.text((W / 2, H / 2), mark, fill=shade, font=font(size * SCALE), anchor="mm")
     return image.resize((WIDTH, HEIGHT), Image.LANCZOS)
+
+
+def make_foundation_slot() -> Image.Image:
+    """A large "A": marks the piles that are built up from Ace."""
+    return slot("A", 150)
+
+
+def make_recycle_slot() -> Image.Image:
+    """Circling arrows (the Font Awesome "refresh" icon): marks a stock that turns the waste back
+    over once it runs out."""
+    return slot("\uf021", 200)
 
 
 def main() -> None:
@@ -431,8 +442,9 @@ def main() -> None:
         print(f"wrote {(out / back.name).relative_to(ROOT)}.png")
     out = ROOT / "assets" / "slots"
     out.mkdir(parents=True, exist_ok=True)
-    make_foundation_slot().save(out / "foundation.png", optimize=True)
-    print(f"wrote {(out / 'foundation.png').relative_to(ROOT)}")
+    for name, make in (("foundation", make_foundation_slot), ("recycle", make_recycle_slot)):
+        make().save(out / f"{name}.png", optimize=True)
+        print(f"wrote {(out / name).relative_to(ROOT)}.png")
 
 
 if __name__ == "__main__":

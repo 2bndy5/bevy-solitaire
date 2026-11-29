@@ -201,6 +201,9 @@ pub enum Outline {
     Plain,
     /// An outline marked with an "A": a pile built up from Ace.
     Ace,
+    /// An outline marked with circling arrows: a stock that turns the waste back over once it
+    /// runs out.
+    Recycle,
 }
 
 /// The overall shape of a game's table, used to size the layout.

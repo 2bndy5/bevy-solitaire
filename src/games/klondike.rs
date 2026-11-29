@@ -2,8 +2,8 @@
 use crate::{
     cards::{Card, Rank},
     game::{
-        Action, Board, Pile, Rules, Shape, Slot, Spot, builds_down_alternating, builds_up_by_suit,
-        foundations_full,
+        Action, Board, Outline, Pile, Rules, Shape, Slot, Spot, builds_down_alternating,
+        builds_up_by_suit, foundations_full,
     },
 };
 
@@ -58,6 +58,16 @@ impl Rules for Klondike {
             landscape_fan: (6, 6),
             // The worst case: 6 face-down cards and a full King-to-Ace run.
             portrait_fan: (6, 12),
+        }
+    }
+
+    /// Foundations are built up from Ace, and the stock turns the waste back over (see
+    /// [`Rules::draw`]).
+    fn outline(&self, pile: Pile) -> Outline {
+        match pile {
+            Pile::Foundation(_) => Outline::Ace,
+            Pile::Stock => Outline::Recycle,
+            _ => Outline::Plain,
         }
     }
 
@@ -434,6 +444,13 @@ mod tests {
         assert_eq!(game.pile(Pile::Stock).len(), 24);
         assert!(game.pile(Pile::Waste).is_empty());
         assert_eq!(game.board().cards().count(), 52);
+    }
+
+    #[test]
+    fn outlines_mark_foundations_and_recycling_stock() {
+        assert_eq!(Klondike.outline(Pile::Stock), Outline::Recycle);
+        assert_eq!(Klondike.outline(Pile::Foundation(0)), Outline::Ace);
+        assert_eq!(Klondike.outline(Pile::Waste), Outline::Plain);
     }
 
     #[test]

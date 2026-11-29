@@ -11,7 +11,8 @@ Besides those hand-drawn cards, the settings offer four more decks (Modern and L
 light or dark) and four more card backs. Their faces carry a big rank and suit side by side along
 the top edge, so both stay readable in a fanned pile. They're drawn by [`tools/generate_decks.py`](tools/generate_decks.py)
 (Python with Pillow) from vector shapes, along with the "A" that marks foundation outlines
-(`assets/slots/foundation.png`); re-run it from the repository root after changing it.
+(`assets/slots/foundation.png`) and the circling arrows that mark a stock that turns the waste back
+over (`assets/slots/recycle.png`); re-run it from the repository root after changing it.
 
 ## How to play
 
@@ -37,8 +38,8 @@ the source code and ways to support the project.
 - Build the four foundations (top right) up by suit, from Ace to King.
 - Build the seven tableau piles down in alternating colors (red on black, black on red).
   Only a King may be placed on an empty tableau pile.
-- Click the stock (top left) to draw a card. When the stock is empty, click it to turn the waste
-  pile back over.
+- Click the stock (top left) to draw a card. When the stock is empty (its outline shows circling
+  arrows), click it to turn the waste pile back over.
 - Drag a card (and any cards on top of it) to move it.
 - Click (or tap) a card to move it, and any cards on top of it, to the first place it fits: a
   foundation if it can go there, otherwise the next tableau column (to the right, wrapping around)
