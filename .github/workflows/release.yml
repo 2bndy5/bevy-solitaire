@@ -287,14 +287,16 @@ jobs:
         run: cargo install cargo-ndk --locked
 
       - name: Build the native library
-        # The runner comes with the Android SDK and NDK. API level 26 matches the app's minSdk
-        # (and is the first with the AAudio library that Bevy's audio links to).
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
-        run: >-
-          cargo ndk -t arm64-v8a -P 26
-          -o android/app/src/main/jniLibs
-          build --profile mobile -p bevy-solitaire-mobile
+        # The runner comes with the Android SDK and NDKs; use the newest NDK. (The runner's own
+        # variables aren't in the workflow's `env` context, so read it in the shell.) API level 26
+        # matches the app's minSdk, and is the first with the AAudio library Bevy's audio links to.
+        shell: bash
+        run: |-
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          echo "Using the NDK at ${ANDROID_NDK_HOME}"
+          cargo ndk -t arm64-v8a -P 26 \
+            -o android/app/src/main/jniLibs \
+            build --profile mobile -p bevy-solitaire-mobile
 
       - name: Build the APK
         working-directory: android
