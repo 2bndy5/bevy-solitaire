@@ -12,7 +12,9 @@ light or dark) and four more card backs. Their faces carry a big rank and suit s
 the top edge, so both stay readable in a fanned pile. They're drawn by [`tools/generate_decks.py`](tools/generate_decks.py)
 (Python with Pillow) from vector shapes, along with the "A" that marks foundation outlines
 (`assets/slots/foundation.png`) and the circling arrows that mark a stock that turns the waste back
-over (`assets/slots/recycle.png`); re-run it from the repository root after changing it.
+over (`assets/slots/recycle.png`), and the app icon (`assets/icons/icon.png`): the desktop window
+icon and the web page's favicon, matching the Android launcher icon. Re-run it from the repository
+root after changing it.
 
 ## How to play
 
