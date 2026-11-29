@@ -140,9 +140,34 @@ Run the tests for the game rules with `cargo test`.
 ## Android
 
 The release workflow also builds an Android APK (64-bit ARM, Android 8 or newer), attached to each
-release and to every workflow run as the `build-android` artifact. It's signed with a throwaway
-debug key, so Android asks to allow installing it, and a newer build may need the old one
-uninstalled first.
+release and to every workflow run as the `build-android` artifact.
+
+It's signed with the release key kept in the repository's secrets, so each new APK installs over
+the last as an update. Without those secrets (e.g. in a pull request from a fork) it's signed with
+a throwaway debug key instead, and a newer build may need the old one uninstalled first.
+
+To set up the release key, once:
+
+1. Make a keystore (`keytool` comes with Java). Pick a strong password, and keep the file and the
+   password safe, backed up somewhere other than this repository: without them, no update can be
+   installed over APKs signed with them.
+
+   ```shell
+   keytool -genkeypair -keystore solitaire-release.jks -alias solitaire \
+     -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Add four repository secrets (Settings, Secrets and variables, Actions):
+
+   | Secret                      | Value                                                   |
+   |-----------------------------|---------------------------------------------------------|
+   | `ANDROID_KEYSTORE_BASE64`   | The keystore, as base64: `base64 -w0 solitaire-release.jks` |
+   | `ANDROID_KEYSTORE_PASSWORD` | The keystore's password                                 |
+   | `ANDROID_KEY_ALIAS`         | `solitaire` (the `-alias` above)                        |
+   | `ANDROID_KEY_PASSWORD`      | The key's password (the same as the keystore's, for keystores `keytool` makes by default) |
+
+A local build signs with the release key too when given `ANDROID_KEYSTORE_PATH` (the keystore file)
+and the other three as environment variables.
 
 To build it yourself, with the Android SDK and NDK installed (`ANDROID_HOME` and
 `ANDROID_NDK_HOME` set), JDK 17 or newer, and `cargo install cargo-ndk`:

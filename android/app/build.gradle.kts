@@ -28,11 +28,28 @@ android {
         }
     }
 
+    // The release signing key, when the build is given one (see the release workflow):
+    // ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
+    // ANDROID_KEY_PASSWORD.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with the debug key, so the APK installs without a keystore of our own. A
-            // build for an app store needs a real signing key instead.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without a release key (a local build, or a pull request from a fork), sign with the
+            // debug key, so the APK still installs. Updates only install over an APK signed with
+            // the same key.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 
