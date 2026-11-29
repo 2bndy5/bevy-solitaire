@@ -197,6 +197,7 @@ The APK lands in `android/app/build/outputs/apk/release/`.
 | `src/menu.rs`   | The main menu, and the win, best times and about screens.              |
 | `src/progress.rs` | Saving and resuming the last game of each kind.                       |
 | `src/stats.rs`  | Games won and the five best times for each game.                        |
+| `src/icon.rs`   | The window icon on desktop.                                             |
 | `src/links.rs`  | Buttons that open web pages.                                            |
 | `mobile/`       | The Android library (`libsolitaire.so`) the app loads.                  |
 | `android/`      | The Android app (Gradle project) that packages the library and assets into an APK. |

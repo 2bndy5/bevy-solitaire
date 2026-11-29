@@ -9,6 +9,8 @@ mod celebrate;
 mod game;
 mod games;
 mod hud;
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+mod icon;
 mod layout;
 mod links;
 mod menu;
@@ -32,25 +34,27 @@ use table::TablePlugin;
 
 /// Builds the app and runs it until it exits.
 pub fn run() {
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Solitaire".into(),
-                fit_canvas_to_parent: true,
-                ..default()
-            }),
+    let mut app = App::new();
+    app.add_plugins(DefaultPlugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "Solitaire".into(),
+            fit_canvas_to_parent: true,
             ..default()
-        }))
-        .init_state::<GameState>()
-        .add_plugins((
-            SettingsPlugin,
-            ScenePlugin,
-            TablePlugin,
-            HudPlugin,
-            CelebratePlugin,
-            ProgressPlugin,
-            StatsPlugin,
-            MenuPlugin,
-        ))
-        .run();
+        }),
+        ..default()
+    }))
+    .init_state::<GameState>()
+    .add_plugins((
+        SettingsPlugin,
+        ScenePlugin,
+        TablePlugin,
+        HudPlugin,
+        CelebratePlugin,
+        ProgressPlugin,
+        StatsPlugin,
+        MenuPlugin,
+    ));
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    app.add_plugins(icon::IconPlugin);
+    app.run();
 }

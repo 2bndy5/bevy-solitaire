@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generates the extra card decks and card backs in `assets/decks` and `assets/backs`.
+"""Generates the extra card decks and card backs in `assets/decks` and `assets/backs`, the
+pile outlines in `assets/slots`, and the app icon in `assets/icons`.
 
 Everything is drawn from vector shapes (suits are parametric curves, not font glyphs), so the only
 input is the Ubuntu font already in `assets/fonts`. Cards are drawn at twice their final size and
@@ -427,6 +428,45 @@ def make_recycle_slot() -> Image.Image:
     return slot("\uf021", 200)
 
 
+# --- App icon ------------------------------------------------------------------------------------
+
+FELT = (31, 94, 51, 255)
+
+
+def make_icon(size: int = 256) -> Image.Image:
+    """The app icon: two fanned cards, the front one with a heart, on the felt.
+
+    Drawn on the same 108-unit grid as the Android launcher icon
+    (`android/app/src/main/res/drawable/ic_launcher_foreground.xml`), then cropped to the cards,
+    since a desktop or browser icon has no launcher mask around it."""
+    unit = 16 * SCALE  # pixels per grid unit, while drawing
+    grid = 108 * unit
+
+    def card(left, top, angle, fill, with_heart):
+        layer = Image.new("RGBA", (grid, grid), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(layer)
+        box = (left * unit, top * unit, (left + 34) * unit, (top + 46) * unit)
+        draw.rounded_rectangle(box, radius=4 * unit, fill=fill, outline=(150, 150, 150, 255),
+                               width=unit // 2)
+        if with_heart:
+            draw_suit(draw, "h", (left + 17) * unit, (top + 21) * unit, 18 * unit,
+                      (211, 47, 47, 255))
+        # Android rotates clockwise for positive angles; Pillow, counterclockwise.
+        return layer.rotate(-angle, resample=Image.BICUBIC, center=(54 * unit, 54 * unit))
+
+    icon = Image.new("RGBA", (grid, grid), (0, 0, 0, 0))
+    ImageDraw.Draw(icon).rounded_rectangle((0, 0, grid, grid), radius=24 * unit, fill=FELT)
+    icon.alpha_composite(card(34, 32, -12, (221, 221, 221, 255), False))
+    icon.alpha_composite(card(40, 30, 8, (255, 255, 255, 255), True))
+    # Crop to the cards, keeping a margin of felt and the rounded corners' shape.
+    margin = 14 * unit
+    cropped = icon.crop((margin, margin, grid - margin, grid - margin))
+    mask = Image.new("L", cropped.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, *cropped.size), radius=18 * unit, fill=255)
+    cropped.putalpha(mask)
+    return cropped.resize((size, size), Image.LANCZOS)
+
+
 def main() -> None:
     for deck in DECKS:
         out = ROOT / "assets" / "decks" / deck.name
@@ -445,6 +485,10 @@ def main() -> None:
     for name, make in (("foundation", make_foundation_slot), ("recycle", make_recycle_slot)):
         make().save(out / f"{name}.png", optimize=True)
         print(f"wrote {(out / name).relative_to(ROOT)}.png")
+    out = ROOT / "assets" / "icons"
+    out.mkdir(parents=True, exist_ok=True)
+    make_icon().save(out / "icon.png", optimize=True)
+    print(f"wrote {(out / 'icon.png').relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

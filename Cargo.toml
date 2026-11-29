@@ -18,6 +18,11 @@ getrandom = { version = "0.4.3", features = ["wasm_js"] }
 # Saving settings and games in the browser's local storage, and opening links.
 web-sys = { version = "0.3", features = ["Window", "Storage", "Location"] }
 
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
+# Setting the window icon on desktop (the same versions Bevy uses).
+image = { version = "0.25", default-features = false, features = ["png"] }
+winit = { version = "0.30", default-features = false }
+
 [target.'cfg(target_os = "android")'.dependencies]
 # Opening links in the browser on Android.
 webbrowser = "1.2.7"

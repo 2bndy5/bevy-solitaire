@@ -449,9 +449,11 @@ version = "0.2.0"
 dependencies = [
  "bevy",
  "getrandom 0.4.3",
+ "image",
  "rand",
  "web-sys",
  "webbrowser",
+ "winit",
 ]
 
 [[package]]
