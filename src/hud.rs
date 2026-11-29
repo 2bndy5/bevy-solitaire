@@ -6,7 +6,7 @@ use bevy::{prelude::*, ui_widgets::Button, window::PrimaryWindow};
 use crate::{
     layout::{Insets, Layout},
     menu::{BUTTON_COLOR, MenuAction, button_node, font},
-    settings::SettingsButton,
+    settings::{Settings, SettingsButton, StockSide},
     state::GameState,
     table::Table,
 };
@@ -332,13 +332,14 @@ fn spawn_bars(mut commands: Commands, asset_server: Res<AssetServer>) {
 
 /// Fits the bars to the window and the game: the title names the game being played (shortened on
 /// portrait windows), the in-game buttons and the action bar show only while a game is on the
-/// table, and the action bar runs along the bottom of portrait windows or down the left of
-/// landscape ones.
-#[allow(clippy::type_complexity)]
+/// table, and the action bar runs along the bottom of portrait windows or down the side of
+/// landscape ones that the stock is on.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn arrange_bars(
     window: Single<Ref<Window>, With<PrimaryWindow>>,
     state: Res<State<GameState>>,
     table: Res<Table>,
+    settings: Res<Settings>,
     mut title_text: Single<&mut Text, With<AppTitle>>,
     mut in_game_only: Query<&mut Node, (With<InGameOnly>, Without<ActionBar>)>,
     mut action_bar: Single<
@@ -347,7 +348,8 @@ fn arrange_bars(
     >,
     mut buttons: Single<&mut Node, (With<ActionButtons>, Without<InGameOnly>, Without<ActionBar>)>,
 ) {
-    if !window.is_changed() && !state.is_changed() && !table.is_changed() {
+    if !window.is_changed() && !state.is_changed() && !table.is_changed() && !settings.is_changed()
+    {
         return;
     }
     let playing = in_game(*state.get());
@@ -371,14 +373,19 @@ fn arrange_bars(
         bar.top = Val::Auto;
         bar.bottom = Val::Px(0.0);
         bar.left = Val::Px(0.0);
+        bar.right = Val::Auto;
         bar.width = Val::Percent(100.0);
         bar.height = Val::Auto;
         bar.flex_direction = FlexDirection::Row;
         buttons.flex_direction = FlexDirection::Row;
     } else {
-        // `measure_bars` puts its top just below the app bar.
+        // `measure_bars` puts its top just below the app bar. It sits on the stock's side, near
+        // the piles that are clicked most.
         bar.bottom = Val::Px(0.0);
-        bar.left = Val::Px(0.0);
+        (bar.left, bar.right) = match settings.stock_side {
+            StockSide::Left => (Val::Px(0.0), Val::Auto),
+            StockSide::Right => (Val::Auto, Val::Px(0.0)),
+        };
         bar.width = Val::Auto;
         bar.height = Val::Auto;
         bar.flex_direction = FlexDirection::ColumnReverse;
@@ -401,9 +408,12 @@ fn measure_bars(
     let size = computed.size() * to_logical;
     let shown = node.display != Display::None;
     let portrait = node.flex_direction == FlexDirection::Row;
+    let side = if shown && !portrait { size.x } else { 0.0 };
+    let on_right = node.right == Val::Px(0.0) && !portrait;
     let measured = Insets {
         top,
-        left: if shown && !portrait { size.x } else { 0.0 },
+        left: if on_right { 0.0 } else { side },
+        right: if on_right { side } else { 0.0 },
         bottom: if shown && portrait { size.y } else { 0.0 },
     };
     if *insets != measured {

@@ -16,8 +16,10 @@ use crate::{
 pub struct Insets {
     /// The app bar, along the top.
     pub top: f32,
-    /// The action bar on landscape windows.
+    /// The action bar on landscape windows with the stock on the left.
     pub left: f32,
+    /// The action bar on landscape windows with the stock on the right.
+    pub right: f32,
     /// The action bar on portrait windows.
     pub bottom: f32,
 }
@@ -25,17 +27,20 @@ pub struct Insets {
 impl Insets {
     /// The size of the part of a `window` the bars leave uncovered.
     pub fn area(&self, window: Vec2) -> Vec2 {
-        (window - Vec2::new(self.left, self.top + self.bottom)).max(Vec2::ONE)
+        (window - Vec2::new(self.left + self.right, self.top + self.bottom)).max(Vec2::ONE)
     }
 
     /// How far the uncovered area's center is from the window's (right and down).
     pub fn center_offset(&self) -> Vec2 {
-        Vec2::new(self.left, self.top - self.bottom) / 2.0
+        Vec2::new(self.left - self.right, self.top - self.bottom) / 2.0
     }
 
     /// Whether `pos` (in window coordinates) is on the table rather than on a bar.
     pub fn uncovered(&self, window: Vec2, pos: Vec2) -> bool {
-        pos.x >= self.left && pos.y >= self.top && pos.y <= window.y - self.bottom
+        pos.x >= self.left
+            && pos.x <= window.x - self.right
+            && pos.y >= self.top
+            && pos.y <= window.y - self.bottom
     }
 }
 /// A dropped card must land within this distance of a pile to be placed there.
@@ -416,8 +421,8 @@ mod tests {
     fn portrait_fits_between_the_bars() {
         let insets = Insets {
             top: 48.0,
-            left: 0.0,
             bottom: 70.0,
+            ..default()
         };
         assert_eq!(
             Layout::for_window(KLONDIKE, PHONE, insets),
@@ -427,6 +432,27 @@ mod tests {
         assert!(insets.uncovered(PHONE, Vec2::new(200.0, 400.0)));
         assert!(!insets.uncovered(PHONE, Vec2::new(200.0, 20.0)));
         assert!(!insets.uncovered(PHONE, Vec2::new(200.0, 800.0)));
+    }
+
+    #[test]
+    fn landscape_action_bar_on_either_side() {
+        let window = Vec2::new(1280.0, 720.0);
+        let on_left = Insets {
+            top: 48.0,
+            left: 100.0,
+            ..default()
+        };
+        let on_right = Insets {
+            top: 48.0,
+            right: 100.0,
+            ..default()
+        };
+        assert_eq!(on_left.area(window), on_right.area(window));
+        assert_eq!(on_left.center_offset(), Vec2::new(50.0, 24.0));
+        assert_eq!(on_right.center_offset(), Vec2::new(-50.0, 24.0));
+        assert!(!on_left.uncovered(window, Vec2::new(50.0, 400.0)));
+        assert!(on_right.uncovered(window, Vec2::new(50.0, 400.0)));
+        assert!(!on_right.uncovered(window, Vec2::new(1230.0, 400.0)));
     }
 
     #[test]

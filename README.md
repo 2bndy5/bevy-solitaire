@@ -19,7 +19,7 @@ over (`assets/slots/recycle.png`); re-run it from the repository root after chan
 Pick a game from the main menu. Your last game of each kind is saved as you play, so picking that
 game again carries on where you left off (the menu shows its moves and time). The app bar along
 the top names the game in play; press its house button to return to the main menu at any time.
-The action bar (along the bottom when the window is tall, down the left side when it's wide) has
+The action bar (along the bottom when the window is tall, down the stock's side when it's wide) has
 the move count, the clock, and the "Undo", "Undo all" and "New Game" buttons.
 
 Press the question mark button in the app bar for how to play the current game; it also pops up
