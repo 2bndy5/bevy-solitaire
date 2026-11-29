@@ -146,8 +146,9 @@ fn fit_to_window(
     if size.x <= 0.0 || size.y <= 0.0 {
         return;
     }
-    let mirrored = settings.stock_side == StockSide::Right;
-    let new_layout = Layout::for_window(table.0.kind, size, *insets).with_mirror(mirrored);
+    let stock_on_right = settings.stock_side == StockSide::Right;
+    let new_layout =
+        Layout::for_window(table.0.kind, size, *insets).with_stock_side(stock_on_right);
     if *layout != new_layout {
         *layout = new_layout;
     }

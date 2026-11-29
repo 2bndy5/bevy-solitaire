@@ -49,7 +49,8 @@ the source code and ways to support the project.
 - The clock starts on your first move.
 - Press "New Game" at any time to deal again (this abandons the game in play).
 - Press the cog to choose the card art, table color, lighting, and which side the stock sits on
-  (the foundations and other top-row piles swap sides with it, in every game).
+  (the foundations and other top-row piles swap sides with it; in every game, the stock or free
+  cells go on the side you pick).
 
 ### FreeCell
 
@@ -101,8 +102,8 @@ the source code and ways to support the project.
   other 50 cards form the stock.
 - Any card goes on a card one rank higher, whatever its suit; any card goes in an empty column.
 - Only runs of one suit, going down a rank at a time, can be moved together.
-- A complete run from King to Ace in one suit leaves the table for a foundation (top left).
-- Tap the stock (top right) to deal a face-up card onto every column. As in the classic game, you
+- A complete run from King to Ace in one suit leaves the table for a foundation (top right).
+- Tap the stock (top left) to deal a face-up card onto every column. As in the classic game, you
   can't deal while a column is empty.
 - Tap a run to move it onto the next column with a card one rank higher, preferring one of the same
   suit; failing that, into an empty column.
