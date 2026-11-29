@@ -34,7 +34,7 @@ EDGE = (190, 186, 176, 255)
 # Card faces get a wider, stronger edge than the backs, so where cards overlap in a fanned pile
 # each one's top edge stands out against the face below it.
 FACE_EDGE = (112, 108, 100, 255)
-FACE_BORDER = 9  # pixels at the final size
+FACE_BORDER = 6  # pixels at the final size
 
 RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 SUITS = {"c": "Clubs", "d": "Diamonds", "h": "Hearts", "s": "Spades"}
