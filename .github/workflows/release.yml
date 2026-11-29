@@ -270,6 +270,48 @@ jobs:
           name: build-macOS-${{ matrix.name }}
           retention-days: 1
 
+  # Build for Android
+  build-android:
+    needs: [get-metadata]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Rust toolchain
+        run: |-
+          rustup update --no-self-update
+          rustup target add aarch64-linux-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build the native library
+        # The runner comes with the Android SDK and NDK. API level 26 matches the app's minSdk
+        # (and is the first with the AAudio library that Bevy's audio links to).
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: >-
+          cargo ndk -t arm64-v8a -P 26
+          -o android/app/src/main/jniLibs
+          build --profile mobile -p bevy-solitaire-mobile
+
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare package
+        shell: bash
+        env:
+          ASSET_NAME: ${{ env.BINARY }}-${{ needs.get-metadata.outputs.version }}-android-arm64.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk "${ASSET_NAME}"
+
+      - name: Upload APK to artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.BINARY }}-${{ needs.get-metadata.outputs.version }}-android-arm64.apk
+          name: build-android
+
   release-assets:
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -280,6 +322,7 @@ jobs:
       - build-linux
       - build-windows
       - build-macOS
+      - build-android
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8

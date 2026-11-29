@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Solitaire" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/felt</item>
+    </style>
+    <color name="felt">#FF1F5E33</color>
+</resources>

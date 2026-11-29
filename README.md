@@ -137,10 +137,30 @@ Build it from source:
 
 Run the tests for the game rules with `cargo test`.
 
+## Android
+
+The release workflow also builds an Android APK (64-bit ARM, Android 8 or newer), attached to each
+release and to every workflow run as the `build-android` artifact. It's signed with a throwaway
+debug key, so Android asks to allow installing it, and a newer build may need the old one
+uninstalled first.
+
+To build it yourself, with the Android SDK and NDK installed (`ANDROID_HOME` and
+`ANDROID_NDK_HOME` set), JDK 17 or newer, and `cargo install cargo-ndk`:
+
+```shell
+rustup target add aarch64-linux-android
+cargo ndk -t arm64-v8a -P 26 -o android/app/src/main/jniLibs build --profile mobile -p bevy-solitaire-mobile
+cd android
+./gradlew assembleRelease
+```
+
+The APK lands in `android/app/build/outputs/apk/release/`.
+
 ## Code layout
 
 | File            | Purpose                                                                 |
 |-----------------|-------------------------------------------------------------------------|
+| `src/lib.rs`    | Builds and runs the app; `src/main.rs` (desktop, web) and `mobile/` (Android) call it. |
 | `src/cards.rs`  | Cards, ranks, suits and decks.                                          |
 | `src/game.rs`   | The game model shared by every game: piles, the board, moves, undo and saving (unit tested). |
 | `src/games/`    | Each game's rules (unit tested), and the list of games.                 |
@@ -153,6 +173,8 @@ Run the tests for the game rules with `cargo test`.
 | `src/progress.rs` | Saving and resuming the last game of each kind.                       |
 | `src/stats.rs`  | Games won and the five best times for each game.                        |
 | `src/links.rs`  | Buttons that open web pages.                                            |
+| `mobile/`       | The Android library (`libsolitaire.so`) the app loads.                  |
+| `android/`      | The Android app (Gradle project) that packages the library and assets into an APK. |
 | `src/storage.rs` | Saving text in local storage (web) or the config folder (desktop).     |
 | `src/settings.rs` | Settings (card art, table color, lighting), saving them, and their panel. |
 

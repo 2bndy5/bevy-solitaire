@@ -4,6 +4,10 @@ version = "0.2.0"
 edition = "2024"
 license = "MIT"
 
+[workspace]
+# The Android library. See `android/` and the release workflow.
+members = ["mobile"]
+
 [dependencies]
 bevy = { version = "0.20.0" }
 rand = "0.10.1"
@@ -13,3 +17,13 @@ rand = "0.10.1"
 getrandom = { version = "0.4.3", features = ["wasm_js"] }
 # Saving settings and games in the browser's local storage, and opening links.
 web-sys = { version = "0.3", features = ["Window", "Storage", "Location"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Opening links in the browser on Android.
+webbrowser = "1.2.7"
+
+# The Android library: an optimized build without its symbols, which would make the APK several
+# times bigger.
+[profile.mobile]
+inherits = "release"
+strip = true
