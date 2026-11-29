@@ -31,6 +31,10 @@ W, H = WIDTH * SCALE, HEIGHT * SCALE
 RADIUS = 30 * SCALE  # corner radius
 PAPER = (251, 250, 246, 255)
 EDGE = (190, 186, 176, 255)
+# Card faces get a wider, stronger edge than the backs, so where cards overlap in a fanned pile
+# each one's top edge stands out against the face below it.
+FACE_EDGE = (112, 108, 100, 255)
+FACE_BORDER = 9  # pixels at the final size
 
 RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 SUITS = {"c": "Clubs", "d": "Diamonds", "h": "Hearts", "s": "Spades"}
@@ -42,6 +46,8 @@ CORAL = (255, 112, 104)
 ICE = (222, 230, 240)
 DARK_PAPER = (38, 40, 46, 255)
 DARK_EDGE = (78, 82, 92, 255)
+# Lighter than the charcoal paper, for the same reason.
+DARK_FACE_EDGE = (150, 156, 170, 255)
 
 
 @dataclass
@@ -52,7 +58,7 @@ class Deck:
     black: tuple[int, int, int]
     large_print: bool = False
     paper: tuple[int, int, int, int] = PAPER
-    edge: tuple[int, int, int, int] = EDGE
+    edge: tuple[int, int, int, int] = FACE_EDGE
 
     def color(self, suit: str) -> tuple[int, int, int]:
         return self.red if suit in "hd" else self.black
@@ -61,8 +67,8 @@ class Deck:
 DECKS = [
     Deck("modern", RED, BLACK),
     Deck("large-print", RED, BLACK, large_print=True),
-    Deck("modern-dark", CORAL, ICE, paper=DARK_PAPER, edge=DARK_EDGE),
-    Deck("large-print-dark", CORAL, ICE, large_print=True, paper=DARK_PAPER, edge=DARK_EDGE),
+    Deck("modern-dark", CORAL, ICE, paper=DARK_PAPER, edge=DARK_FACE_EDGE),
+    Deck("large-print-dark", CORAL, ICE, large_print=True, paper=DARK_PAPER, edge=DARK_FACE_EDGE),
 ]
 
 
@@ -142,11 +148,13 @@ def draw_suit(draw: ImageDraw.ImageDraw, suit: str, cx: float, cy: float, size: 
 # --- Card faces ----------------------------------------------------------------------------------
 
 
-def blank_card(paper=PAPER, edge=EDGE) -> tuple[Image.Image, ImageDraw.ImageDraw]:
+def blank_card(paper=PAPER, edge=EDGE,
+               border: int = 3) -> tuple[Image.Image, ImageDraw.ImageDraw]:
+    """A card with an `edge` colored border, `border` pixels wide at the final size."""
     image = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((0, 0, W - 1, H - 1), RADIUS, fill=edge)
-    border = 3 * SCALE
+    border *= SCALE
     draw.rounded_rectangle((border, border, W - 1 - border, H - 1 - border), RADIUS - border,
                            fill=paper)
     return image, draw
@@ -313,7 +321,7 @@ def draw_large_print_center(draw: ImageDraw.ImageDraw, rank: str, suit: str, col
 
 
 def make_face(deck: Deck, rank: str, suit: str) -> Image.Image:
-    image, draw = blank_card(deck.paper, deck.edge)
+    image, draw = blank_card(deck.paper, deck.edge, FACE_BORDER)
     color = deck.color(suit) + (255,)
     if deck.large_print:
         draw_large_print_center(draw, rank, suit, color, deck.paper)
