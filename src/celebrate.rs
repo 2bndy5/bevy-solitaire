@@ -9,7 +9,7 @@ use crate::{
     cards::Card,
     game::Game,
     hud::{GameClock, format_duration},
-    layout::HUD_HEIGHT_PX,
+    layout::Insets,
     menu::spawn_win_overlay,
     state::GameState,
     stats::LastWin,
@@ -174,6 +174,7 @@ fn show_overlay(
     mouse: Res<ButtonInput<MouseButton>>,
     touches: Res<Touches>,
     window: Single<&Window, With<PrimaryWindow>>,
+    insets: Res<Insets>,
     last_win: Res<LastWin>,
     mut celebration: ResMut<Celebration>,
 ) {
@@ -189,7 +190,7 @@ fn show_overlay(
         && !due
         && window
             .cursor_position()
-            .is_some_and(|pos| pos.y < HUD_HEIGHT_PX)
+            .is_some_and(|pos| !insets.uncovered(window.size(), pos))
     {
         return;
     }

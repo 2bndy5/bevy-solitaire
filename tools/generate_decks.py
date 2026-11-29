@@ -156,64 +156,86 @@ def font(size: float) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONT), int(size))
 
 
-def draw_index(image: Image.Image, rank: str, suit: str, color, large: bool,
-               mirrored: bool = True) -> None:
-    """Draws the rank and suit in the top-left corner and, if `mirrored`, upside down in the
-    bottom-right."""
-    corner = Image.new("RGBA", (W // 2, H // 2), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(corner)
-    rank_size = (0.25 if large else 0.135) * H
-    suit_size = (0.17 if large else 0.095) * H
-    left = 0.085 * W if large else 0.07 * W
-    text_font = font(rank_size)
-    # "10" is squeezed a little so it is no wider than other ranks.
+# Every face is drawn top-down, with no upside-down half: on screen, cards never turn around.
+# The top band holds the index (rank on the left, suit on the right), big enough to read from just
+# the strip of a card that shows in a fanned pile. The tables fan face-up cards at least
+# `BAND` of a card's height apart, so the whole index always shows.
+BAND = 0.28
+# Below the band, the body holds the pips (or the court figure).
+BODY_TOP, BODY_BOTTOM = BAND + 0.02, 0.965
+
+
+def fit_font(text: str, height: float) -> ImageFont.FreeTypeFont:
+    """The font size at which `text`'s glyphs (not counting descenders) are `height` tall."""
+    size = height
+    for _ in range(4):
+        box = font(size).getbbox(text, anchor="ls")
+        size *= height / (box[3] - box[1] if box[3] > 0 else -box[1])
+    return font(size)
+
+
+def draw_index(image: Image.Image, rank: str, suit: str, color, large: bool, paper) -> None:
+    """Draws the rank in the top-left corner and the suit in the top-right one."""
+    draw = ImageDraw.Draw(image)
+    top = 0.035 * H
+    rank_height = (0.215 if large else 0.185) * H
+    suit_size = (0.2 if large else 0.17) * H
+    margin = (0.07 if large else 0.075) * W
+    text_font = fit_font("8", rank_height)
+    # "10" is squeezed into the room of one wide digit and a half.
     if rank == "10":
-        text_font = font(rank_size * 0.82)
-    box = draw.textbbox((0, 0), rank, font=text_font, anchor="mt")
-    rank_width = box[2] - box[0]
-    center_x = left + max(rank_width, suit_size) / 2
-    top = 0.04 * H
-    draw.text((center_x, top), rank, font=text_font, fill=color, anchor="mt")
-    rank_bottom = top + rank_size * 0.78
-    draw_suit(draw, suit, center_x, rank_bottom + suit_size * 0.6, suit_size, color)
-    image.alpha_composite(corner, (0, 0))
-    if mirrored:
-        image.alpha_composite(corner.rotate(180), (W - W // 2, H - H // 2))
+        narrow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(narrow).text((0, 0), rank, font=text_font, fill=color, anchor="lt")
+        box = narrow.getbbox()
+        glyphs = narrow.crop(box)
+        width = int(glyphs.width * 0.78)
+        glyphs = glyphs.resize((width, glyphs.height), Image.LANCZOS)
+        image.alpha_composite(glyphs, (int(margin), int(top)))
+    else:
+        left = margin - text_font.getbbox(rank, anchor="lt")[0]
+        draw.text((left, top), rank, font=text_font, fill=color, anchor="lt")
+    # Line the suit up with the rank's glyphs, top and bottom.
+    suit_center_y = top + rank_height / 2
+    suit_width = suit_size * (0.78 if suit == "d" else 0.92)
+    draw_suit(draw, suit, W - margin - suit_width / 2, suit_center_y, suit_size, color)
+    # A faint rule under the band, between the index and the body.
+    rule_y = BAND * H
+    draw.line((margin, rule_y, W - margin, rule_y), fill=tint(color, 0.8, paper), width=SCALE * 2)
 
 
-def draw_small_bottom_index(image: Image.Image, rank: str, suit: str, color) -> None:
-    """Just the bottom-right half of a regular-size index."""
-    corner = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw_index(corner, rank, suit, color, large=False, mirrored=False)
-    image.alpha_composite(corner.rotate(180).crop((W // 2, H // 2, W, H)), (W // 2, H // 2))
+def body_y(fraction: float) -> float:
+    """Maps a fraction of the body's height (0 = its top, 1 = its bottom) to pixels."""
+    return (BODY_TOP + (BODY_BOTTOM - BODY_TOP) * fraction) * H
 
 
-# Pip positions as (column, row) fractions of the card; rows below the middle are drawn flipped.
-L, C, R = 0.345, 0.5, 0.655
-T, B = 0.215, 0.785
+# Pip positions as (column, row) fractions: the column across the card, the row down the body.
+# Pips below the middle are drawn upside down, as on a traditional card.
+L, C, R = 0.3, 0.5, 0.7
+T, B = 0.12, 0.88
 PIPS = {
     "2": [(C, T), (C, B)],
     "3": [(C, T), (C, 0.5), (C, B)],
     "4": [(L, T), (R, T), (L, B), (R, B)],
     "5": [(L, T), (R, T), (C, 0.5), (L, B), (R, B)],
     "6": [(L, T), (R, T), (L, 0.5), (R, 0.5), (L, B), (R, B)],
-    "7": [(L, T), (R, T), (C, 0.35), (L, 0.5), (R, 0.5), (L, B), (R, B)],
-    "8": [(L, T), (R, T), (C, 0.35), (L, 0.5), (R, 0.5), (C, 0.65), (L, B), (R, B)],
-    "9": [(L, T), (R, T), (L, 0.4), (R, 0.4), (C, 0.5), (L, 0.6), (R, 0.6), (L, B), (R, B)],
-    "10": [(L, T), (R, T), (C, 0.3), (L, 0.4), (R, 0.4), (L, 0.6), (R, 0.6), (C, 0.7), (L, B),
-           (R, B)],
+    "7": [(L, T), (R, T), (C, 0.31), (L, 0.5), (R, 0.5), (L, B), (R, B)],
+    "8": [(L, T), (R, T), (C, 0.31), (L, 0.5), (R, 0.5), (C, 0.69), (L, B), (R, B)],
+    "9": [(L, T), (R, T), (L, 0.373), (R, 0.373), (C, 0.5), (L, 0.627), (R, 0.627), (L, B),
+          (R, B)],
+    "10": [(L, T), (R, T), (C, 0.247), (L, 0.373), (R, 0.373), (L, 0.627), (R, 0.627),
+           (C, 0.753), (L, B), (R, B)],
 }
 
 
 def draw_pips(draw: ImageDraw.ImageDraw, rank: str, suit: str, color) -> None:
     # Big pips, a little smaller on the busiest cards so they don't touch.
-    size = (0.115 if rank in ("9", "10") else 0.13) * H
+    size = (0.1 if rank in ("9", "10") else 0.115) * H
     for x, y in PIPS[rank]:
-        draw_suit(draw, suit, x * W, y * H, size, color, flip=y > 0.5)
+        draw_suit(draw, suit, x * W, body_y(y), size, color, flip=y > 0.5)
 
 
 def draw_ace(draw: ImageDraw.ImageDraw, suit: str, color) -> None:
-    draw_suit(draw, suit, W / 2, H / 2, 0.5 * H, color)
+    draw_suit(draw, suit, W / 2, body_y(0.5), 0.42 * H, color)
 
 
 def tint(color, amount: float, paper=PAPER):
@@ -256,42 +278,38 @@ def cap(draw: ImageDraw.ImageDraw, cx: float, base: float, width: float, color, 
 
 
 def draw_court(image: Image.Image, rank: str, suit: str, color, paper) -> None:
-    """A two-ended court card: a crown (or cap), the rank's letter and a tinted suit emblem."""
+    """A court card's figure: a crown (or cap) over the rank's letter on a tinted suit emblem, in
+    a frame filling the body."""
     draw = ImageDraw.Draw(image)
-    # The frame.
-    left, top, right, bottom = 0.25 * W, 0.08 * H, 0.75 * W, 0.92 * H
+    left, top, right, bottom = 0.17 * W, body_y(0.0), 0.83 * W, body_y(1.0)
     draw.rounded_rectangle((left, top, right, bottom), 14 * SCALE,
                            fill=tint(color, 0.88, paper), outline=color, width=3 * SCALE)
-    draw.line((left + 10 * SCALE, H / 2, right - 10 * SCALE, H / 2),
-              fill=tint(color, 0.5, paper), width=2 * SCALE)
     gold = (232, 183, 58, 255)
-    # Draw the top half, then copy it upside down onto the bottom half.
-    half = Image.new("RGBA", (W, H // 2), (0, 0, 0, 0))
-    half_draw = ImageDraw.Draw(half)
     middle_x = W / 2
-    draw_suit(half_draw, suit, middle_x, 0.365 * H, 0.24 * H, tint(color, 0.6, paper))
-    letter_font = font(0.18 * H)
-    half_draw.text((middle_x, 0.36 * H), rank, font=letter_font, fill=color, anchor="mm")
-    crown_width = 0.28 * W
-    crown_base = 0.25 * H
+    emblem_y = body_y(0.63)
+    draw_suit(draw, suit, middle_x, emblem_y, 0.36 * H, tint(color, 0.6, paper))
+    draw.text((middle_x, emblem_y), rank, font=fit_font(rank, 0.17 * H), fill=color,
+              anchor="mm")
+    crown_width = 0.4 * W
+    crown_base = body_y(0.3)
     if rank == "K":
-        crown(half_draw, middle_x, crown_base, crown_width, 3, color, gold)
+        crown(draw, middle_x, crown_base, crown_width, 3, color, gold)
     elif rank == "Q":
-        crown(half_draw, middle_x, crown_base, crown_width * 0.8, 2, color, gold)
+        crown(draw, middle_x, crown_base, crown_width * 0.8, 2, color, gold)
     else:
-        cap(half_draw, middle_x, crown_base, crown_width * 0.85, color, gold)
-    image.alpha_composite(half, (0, 0))
-    image.alpha_composite(half.rotate(180), (0, H - H // 2))
+        cap(draw, middle_x, crown_base, crown_width * 0.85, color, gold)
 
 
 def draw_large_print_center(draw: ImageDraw.ImageDraw, rank: str, suit: str, color,
                             paper) -> None:
-    """Large-print cards show one big suit (and, for courts, the letter) below the index."""
+    """Large-print cards show one big suit (and, for courts, the letter on it) in the body."""
+    center_y = body_y(0.5)
     if rank in ("J", "Q", "K"):
-        draw.text((W * 0.5, H * 0.62), rank, font=font(0.36 * H), fill=tint(color, 0.35, paper),
+        draw_suit(draw, suit, W * 0.5, center_y, 0.5 * H, tint(color, 0.7, paper))
+        draw.text((W * 0.5, center_y), rank, font=fit_font(rank, 0.3 * H), fill=color,
                   anchor="mm")
     else:
-        draw_suit(draw, suit, W * 0.5, H * 0.63, 0.38 * H, color)
+        draw_suit(draw, suit, W * 0.5, center_y, 0.5 * H, color)
 
 
 def make_face(deck: Deck, rank: str, suit: str) -> Image.Image:
@@ -299,17 +317,13 @@ def make_face(deck: Deck, rank: str, suit: str) -> Image.Image:
     color = deck.color(suit) + (255,)
     if deck.large_print:
         draw_large_print_center(draw, rank, suit, color, deck.paper)
-        # Only the top-left index is big: it's the part that shows in a fanned pile.
-        draw_index(image, rank, suit, color, large=True, mirrored=False)
-        draw_small_bottom_index(image, rank, suit, color)
+    elif rank == "A":
+        draw_ace(draw, suit, color)
+    elif rank in ("J", "Q", "K"):
+        draw_court(image, rank, suit, color, deck.paper)
     else:
-        if rank == "A":
-            draw_ace(draw, suit, color)
-        elif rank in ("J", "Q", "K"):
-            draw_court(image, rank, suit, color, deck.paper)
-        else:
-            draw_pips(draw, rank, suit, color)
-        draw_index(image, rank, suit, color, large=False)
+        draw_pips(draw, rank, suit, color)
+    draw_index(image, rank, suit, color, deck.large_print, deck.paper)
     return image.resize((WIDTH, HEIGHT), Image.LANCZOS)
 
 

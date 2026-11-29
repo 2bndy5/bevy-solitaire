@@ -4,6 +4,7 @@ use bevy::{prelude::*, ui::FocusPolicy, ui_widgets::Button};
 
 use crate::{
     cards::{Card, Rank, Suit},
+    hud::APP_BAR_ROOM_PX,
     menu::{button_node, font},
     storage,
 };
@@ -566,11 +567,16 @@ fn spawn_panel(mut commands: Commands, asset_server: Res<AssetServer>) {
                 height: Val::Percent(100.0),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
-                padding: UiRect::all(Val::Px(12.0)),
+                // Clear of the app bar along the top.
+                padding: UiRect {
+                    top: Val::Px(APP_BAR_ROOM_PX),
+                    ..UiRect::all(Val::Px(12.0))
+                },
                 ..default()
             },
             Pickable::IGNORE,
-            GlobalZIndex(2),
+            // Above the app bar, below pop-ups.
+            GlobalZIndex(3),
             DespawnOnExit(SettingsPanel::Open),
         ))
         .with_children(|root| {

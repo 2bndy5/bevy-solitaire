@@ -10,8 +10,34 @@ use crate::{
     games::GameKind,
 };
 
-/// Presses this close (in logical pixels) to the top of the window belong to the HUD.
-pub const HUD_HEIGHT_PX: f32 = 40.0;
+/// How much of each edge of the window (in logical pixels) the HUD's bars cover. The table fits
+/// in the rest, and presses on the bars don't reach it.
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq)]
+pub struct Insets {
+    /// The app bar, along the top.
+    pub top: f32,
+    /// The action bar on landscape windows.
+    pub left: f32,
+    /// The action bar on portrait windows.
+    pub bottom: f32,
+}
+
+impl Insets {
+    /// The size of the part of a `window` the bars leave uncovered.
+    pub fn area(&self, window: Vec2) -> Vec2 {
+        (window - Vec2::new(self.left, self.top + self.bottom)).max(Vec2::ONE)
+    }
+
+    /// How far the uncovered area's center is from the window's (right and down).
+    pub fn center_offset(&self) -> Vec2 {
+        Vec2::new(self.left, self.top - self.bottom) / 2.0
+    }
+
+    /// Whether `pos` (in window coordinates) is on the table rather than on a bar.
+    pub fn uncovered(&self, window: Vec2, pos: Vec2) -> bool {
+        pos.x >= self.left && pos.y >= self.top && pos.y <= window.y - self.bottom
+    }
+}
 /// A dropped card must land within this distance of a pile to be placed there.
 pub const DROP_DISTANCE: f32 = CARD_H * 0.75;
 /// Windows narrower than this (width / height) use the portrait layout.
@@ -62,16 +88,19 @@ impl Layout {
         let shape = kind.rules().shape();
         let column_spacing = 96.0;
         let face_down_offset = 10.0;
-        let face_up_offset = 28.0;
+        // Room for the whole index band at the top of a card (see `tools/generate_decks.py`),
+        // which leaves the index big enough to read on a table this size.
+        let face_up_offset = 36.0;
         let (down, up) = shape.landscape_fan;
         let max_fan = down as f32 * face_down_offset + up as f32 * face_up_offset;
-        // From the top: room for the HUD, the rows down to the fanned one, then its fans.
-        let hud = 50.0;
+        // From the top: a margin, the rows down to the fanned one, then its fans. (The HUD's
+        // bars are outside the table.)
+        let top_margin = 12.0;
         let gap = 25.0;
         let bottom_margin = 15.0;
         let row_spacing = CARD_H + gap;
-        let height = hud + CARD_H + shape.fan_row * row_spacing + max_fan + bottom_margin;
-        let top_row_y = height / 2.0 - hud - CARD_H / 2.0;
+        let height = top_margin + CARD_H + shape.fan_row * row_spacing + max_fan + bottom_margin;
+        let top_row_y = height / 2.0 - top_margin - CARD_H / 2.0;
         Self {
             kind,
             column_spacing,
@@ -86,22 +115,22 @@ impl Layout {
         }
     }
 
-    /// The layout for tall windows of `window` logical pixels.
+    /// The layout for tall windows, whose bars leave an `area` of logical pixels uncovered.
     ///
-    /// The columns fill the window's width, and the table is as tall as the window, so the top
-    /// row sits just below the HUD and fanned piles can use all of the height below them.
-    pub fn portrait(kind: GameKind, window: Vec2) -> Self {
+    /// The columns fill the area's width, and the table is as tall as the area, so the top row
+    /// sits just below the app bar and fanned piles can use all of the height below them.
+    pub fn portrait(kind: GameKind, area: Vec2) -> Self {
         let shape = kind.rules().shape();
         let column_spacing = CARD_W + 4.0;
         let width = shape.columns as f32 * column_spacing + 8.0;
-        let height = width * window.y / window.x;
-        let units_per_px = width / window.x;
-        let top = height / 2.0 - (HUD_HEIGHT_PX + 8.0) * units_per_px;
+        let height = width * area.y / area.x;
+        let units_per_px = width / area.x;
+        let top = height / 2.0 - 8.0 * units_per_px;
         let top_row_y = top - CARD_H / 2.0 - 8.0;
         let row_spacing = CARD_H + 20.0;
         let fan_y = top_row_y - shape.fan_row * row_spacing;
         let face_down_offset = 12.0;
-        let bottom = -height / 2.0 + 0.04 * height;
+        let bottom = -height / 2.0 + 0.02 * height;
         let max_fan = fan_y - CARD_H / 2.0 - bottom;
         // Fit the fan the game asks for above the bottom.
         let (down, up) = shape.portrait_fan;
@@ -122,10 +151,16 @@ impl Layout {
         }
     }
 
-    /// The best layout for `kind` in a window of `window` logical pixels.
-    pub fn for_window(kind: GameKind, window: Vec2) -> Self {
-        if window.x > 0.0 && window.y > 0.0 && window.x / window.y < PORTRAIT_ASPECT {
-            Self::portrait(kind, window)
+    /// Whether a window of `window` logical pixels gets the portrait layout.
+    pub fn is_portrait(window: Vec2) -> bool {
+        window.x > 0.0 && window.y > 0.0 && window.x / window.y < PORTRAIT_ASPECT
+    }
+
+    /// The best layout for `kind` in a window of `window` logical pixels, with the HUD's bars
+    /// covering `insets` of it.
+    pub fn for_window(kind: GameKind, window: Vec2, insets: Insets) -> Self {
+        if Self::is_portrait(window) {
+            Self::portrait(kind, insets.area(window))
         } else {
             Self::landscape(kind)
         }
@@ -269,19 +304,19 @@ mod tests {
     #[test]
     fn picks_layout_by_window_shape() {
         assert_eq!(
-            Layout::for_window(KLONDIKE, Vec2::new(1280.0, 720.0)),
+            Layout::for_window(KLONDIKE, Vec2::new(1280.0, 720.0), Insets::default()),
             Layout::landscape(KLONDIKE)
         );
         assert_eq!(
-            Layout::for_window(KLONDIKE, Vec2::new(800.0, 800.0)),
+            Layout::for_window(KLONDIKE, Vec2::new(800.0, 800.0), Insets::default()),
             Layout::landscape(KLONDIKE)
         );
         assert_eq!(
-            Layout::for_window(KLONDIKE, PHONE),
+            Layout::for_window(KLONDIKE, PHONE, Insets::default()),
             Layout::portrait(KLONDIKE, PHONE)
         );
         assert_eq!(
-            Layout::for_window(KLONDIKE, Vec2::ZERO),
+            Layout::for_window(KLONDIKE, Vec2::ZERO, Insets::default()),
             Layout::landscape(KLONDIKE)
         );
     }
@@ -378,10 +413,27 @@ mod tests {
     }
 
     #[test]
+    fn portrait_fits_between_the_bars() {
+        let insets = Insets {
+            top: 48.0,
+            left: 0.0,
+            bottom: 70.0,
+        };
+        assert_eq!(
+            Layout::for_window(KLONDIKE, PHONE, insets),
+            Layout::portrait(KLONDIKE, Vec2::new(412.0, 839.0 - 118.0))
+        );
+        assert_eq!(insets.center_offset(), Vec2::new(0.0, -11.0));
+        assert!(insets.uncovered(PHONE, Vec2::new(200.0, 400.0)));
+        assert!(!insets.uncovered(PHONE, Vec2::new(200.0, 20.0)));
+        assert!(!insets.uncovered(PHONE, Vec2::new(200.0, 800.0)));
+    }
+
+    #[test]
     fn short_fans_are_not_squeezed() {
         let layout = Layout::landscape(KLONDIKE);
         let offsets = layout.fan_offsets(&[false, false, true, true]);
-        assert_eq!(offsets, [0.0, 10.0, 20.0, 48.0]);
+        assert_eq!(offsets, [0.0, 10.0, 20.0, 56.0]);
         assert!(layout.fan_offsets(&[]).is_empty());
     }
 
