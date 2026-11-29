@@ -56,9 +56,9 @@ android {
     sourceSets {
         getByName("main") {
             // The game's assets, read by Bevy straight from the APK.
-            assets.srcDir("../../assets")
+            assets.directories.add("../../assets")
             // The Rust library, built by `cargo ndk` into this folder.
-            jniLibs.srcDir("src/main/jniLibs")
+            jniLibs.directories.add("src/main/jniLibs")
         }
     }
 
