@@ -2,6 +2,15 @@ plugins {
     id("com.android.application")
 }
 
+// The app's version comes from the game's `Cargo.toml`, so the two never disagree.
+val cargoVersion = file("../../Cargo.toml").readLines()
+    .first { it.startsWith("version") }
+    .substringAfter('"')
+    .substringBefore('"')
+// Android needs a whole number that grows with each version: 1.2.3 is 10203.
+val cargoVersionCode = cargoVersion.split('.').map { it.toInt() }
+    .fold(0) { code, part -> code * 100 + part }
+
 android {
     namespace = "io.github.twobndy5.solitaire"
     compileSdk = 36
@@ -11,8 +20,8 @@ android {
         // Vulkan (which Bevy renders with) is dependable from Android 8.
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = cargoVersionCode
+        versionName = cargoVersion
         // Only 64-bit ARM: the native library is built for it alone (see the release workflow).
         ndk {
             abiFilters += "arm64-v8a"
