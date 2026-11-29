@@ -33,7 +33,15 @@ fn open(url: &str) {
 }
 
 /// Opens `url` in the default web browser.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "android")]
+fn open(url: &str) {
+    if let Err(error) = webbrowser::open(url) {
+        warn!("Couldn't open {url}: {error}");
+    }
+}
+
+/// Opens `url` in the default web browser.
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn open(url: &str) {
     use std::process::Command;
     let result = if cfg!(target_os = "windows") {

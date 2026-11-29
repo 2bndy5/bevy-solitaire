@@ -1,7 +1,8 @@
 //! Saving small text files that outlive the app: the settings, saved games and best times.
 //!
 //! On the web they go in the browser's local storage (under `bevy-solitaire-<name>`); on desktop,
-//! in a `bevy-solitaire` folder in the user's config folder (as `<name>.txt`).
+//! in a `bevy-solitaire` folder in the user's config folder (as `<name>.txt`); on Android, in the
+//! app's own data folder.
 pub use platform::{load, remove, save};
 
 #[cfg(target_arch = "wasm32")]
@@ -36,14 +37,27 @@ mod platform {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod platform {
-    use std::{env, fs, path::PathBuf};
+    use std::{fs, path::PathBuf};
 
-    fn path(name: &str) -> Option<PathBuf> {
+    /// The folder the files go in.
+    #[cfg(not(target_os = "android"))]
+    fn folder() -> Option<PathBuf> {
+        use std::env;
         let config = env::var_os("APPDATA")
             .or_else(|| env::var_os("XDG_CONFIG_HOME"))
             .map(PathBuf::from)
             .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
-        Some(config.join("bevy-solitaire").join(format!("{name}.txt")))
+        Some(config.join("bevy-solitaire"))
+    }
+
+    /// The folder the files go in: the app's own data folder.
+    #[cfg(target_os = "android")]
+    fn folder() -> Option<PathBuf> {
+        bevy::android::ANDROID_APP.get()?.internal_data_path()
+    }
+
+    fn path(name: &str) -> Option<PathBuf> {
+        Some(folder()?.join(format!("{name}.txt")))
     }
 
     /// The text saved as `name`, if any.

@@ -25,3 +25,13 @@ updates:
       cargo:
         patterns:
           - "*"
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: "quarterly"
+    cooldown:
+      default-days: 7
+    groups:
+      gradle:
+        patterns:
+          - "*"
