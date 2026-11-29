@@ -181,6 +181,19 @@ impl Layout {
         Self { mirrored, ..self }
     }
 
+    /// This layout, with the stock on the right if `on_right`, else on the left. Each game
+    /// places its stock on one side (Spider's on the right, the others' on the left), so the
+    /// piles outside the tableau are mirrored when the player wants the other side. Games
+    /// without a stock count their free cells as being on its side.
+    pub fn with_stock_side(self, on_right: bool) -> Self {
+        let rules = self.kind.rules();
+        let right_by_default = rules.piles().contains(&Pile::Stock) && {
+            let center = (rules.shape().columns as f32 - 1.0) / 2.0;
+            rules.spot(Pile::Stock).column > center
+        };
+        self.with_mirror(on_right != right_by_default)
+    }
+
     /// Center of an empty `pile` (where its bottom card goes).
     pub fn pile_origin(&self, pile: Pile) -> Vec2 {
         let spot = self.kind.rules().spot(pile);
@@ -453,6 +466,30 @@ mod tests {
         assert!(!on_left.uncovered(window, Vec2::new(50.0, 400.0)));
         assert!(on_right.uncovered(window, Vec2::new(50.0, 400.0)));
         assert!(!on_right.uncovered(window, Vec2::new(1230.0, 400.0)));
+    }
+
+    #[test]
+    fn stock_goes_on_the_chosen_side_in_every_game() {
+        for kind in GameKind::ALL {
+            let layout = Layout::landscape(kind);
+            let rules = kind.rules();
+            let side_pile = if rules.piles().contains(&Pile::Stock) {
+                Pile::Stock
+            } else {
+                Pile::Cell(0)
+            };
+            let x = |on_right| layout.with_stock_side(on_right).pile_origin(side_pile).x;
+            assert!(
+                x(false) < 0.0,
+                "{kind:?}: stock on the left at x = {}",
+                x(false)
+            );
+            assert!(
+                x(true) > 0.0,
+                "{kind:?}: stock on the right at x = {}",
+                x(true)
+            );
+        }
     }
 
     #[test]

@@ -330,8 +330,9 @@ fn deal(
     };
     table.0 = game;
     *clock = GameClock::resumed(seconds);
-    let mirrored = settings.stock_side == StockSide::Right;
-    let new_layout = Layout::for_window(kind, window.size(), *insets).with_mirror(mirrored);
+    let stock_on_right = settings.stock_side == StockSide::Right;
+    let new_layout =
+        Layout::for_window(kind, window.size(), *insets).with_stock_side(stock_on_right);
     if *layout != new_layout {
         *layout = new_layout;
     }
