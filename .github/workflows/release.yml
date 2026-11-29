@@ -270,6 +270,74 @@ jobs:
           name: build-macOS-${{ matrix.name }}
           retention-days: 1
 
+  # Build for Android
+  build-android:
+    needs: [get-metadata]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Rust toolchain
+        run: |-
+          rustup update --no-self-update
+          rustup target add aarch64-linux-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build the native library
+        # The runner comes with the Android SDK and NDKs; use the newest NDK. (The runner's own
+        # variables aren't in the workflow's `env` context, so read it in the shell.) API level 26
+        # matches the app's minSdk, and is the first with the AAudio library Bevy's audio links to.
+        shell: bash
+        run: |-
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          echo "Using the NDK at ${ANDROID_NDK_HOME}"
+          cargo ndk -t arm64-v8a -P 26 \
+            -o android/app/src/main/jniLibs \
+            build --profile mobile -p bevy-solitaire-mobile
+
+      - name: Set up the signing key
+        # The key lives in repository secrets (see the README). Without it (e.g. a pull request
+        # from a fork), the APK is signed with a throwaway debug key instead.
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |-
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            echo "${KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "${GITHUB_ENV}"
+            echo "Signing with the release key"
+          else
+            echo "::warning::No release key; signing with a throwaway debug key"
+          fi
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Remove the signing key
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}/release.keystore"
+
+      - name: Prepare package
+        shell: bash
+        env:
+          ASSET_NAME: ${{ env.BINARY }}-${{ needs.get-metadata.outputs.version }}-android-arm64.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk "${ASSET_NAME}"
+
+      - name: Upload APK to artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.BINARY }}-${{ needs.get-metadata.outputs.version }}-android-arm64.apk
+          name: build-android
+
   release-assets:
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -280,6 +348,7 @@ jobs:
       - build-linux
       - build-windows
       - build-macOS
+      - build-android
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8

@@ -1,0 +1,15 @@
+[package]
+name = "bevy-solitaire-mobile"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+# The library the Android app loads (`libsolitaire.so`). See `android/`.
+name = "solitaire"
+crate-type = ["cdylib"]
+
+[dependencies]
+bevy-solitaire = { path = ".." }
+bevy = { version = "0.20.0", features = ["android-game-activity"] }

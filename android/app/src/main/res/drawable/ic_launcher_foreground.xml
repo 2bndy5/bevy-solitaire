@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two fanned cards on the felt: a red heart on a white card. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:rotation="-12" android:pivotX="54" android:pivotY="54">
+        <path
+            android:fillColor="#FFDDDDDD"
+            android:pathData="M38,32h26a4,4 0,0 1,4 4v38a4,4 0,0 1,-4 4h-26a4,4 0,0 1,-4 -4v-38a4,4 0,0 1,4 -4z" />
+    </group>
+    <group android:rotation="8" android:pivotX="54" android:pivotY="54">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M44,30h26a4,4 0,0 1,4 4v38a4,4 0,0 1,-4 4h-26a4,4 0,0 1,-4 -4v-38a4,4 0,0 1,4 -4z" />
+        <path
+            android:fillColor="#FFD32F2F"
+            android:pathData="M57,62c-6,-5 -11,-9 -11,-14c0,-3 2,-6 5.5,-6c2.5,0 4.5,1.5 5.5,3.5c1,-2 3,-3.5 5.5,-3.5c3.5,0 5.5,3 5.5,6c0,5 -5,9 -11,14z" />
+    </group>
+</vector>

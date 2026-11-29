@@ -12,7 +12,9 @@ light or dark) and four more card backs. Their faces carry a big rank and suit s
 the top edge, so both stay readable in a fanned pile. They're drawn by [`tools/generate_decks.py`](tools/generate_decks.py)
 (Python with Pillow) from vector shapes, along with the "A" that marks foundation outlines
 (`assets/slots/foundation.png`) and the circling arrows that mark a stock that turns the waste back
-over (`assets/slots/recycle.png`); re-run it from the repository root after changing it.
+over (`assets/slots/recycle.png`), and the app icon (`assets/icons/icon.png`): the desktop window
+icon and the web page's favicon, matching the Android launcher icon. Re-run it from the repository
+root after changing it.
 
 ## How to play
 
@@ -137,10 +139,55 @@ Build it from source:
 
 Run the tests for the game rules with `cargo test`.
 
+## Android
+
+The release workflow also builds an Android APK (64-bit ARM, Android 8 or newer), attached to each
+release and to every workflow run as the `build-android` artifact.
+
+It's signed with the release key kept in the repository's secrets, so each new APK installs over
+the last as an update. Without those secrets (e.g. in a pull request from a fork) it's signed with
+a throwaway debug key instead, and a newer build may need the old one uninstalled first.
+
+To set up the release key, once:
+
+1. Make a keystore (`keytool` comes with Java). Pick a strong password, and keep the file and the
+   password safe, backed up somewhere other than this repository: without them, no update can be
+   installed over APKs signed with them.
+
+   ```shell
+   keytool -genkeypair -keystore solitaire-release.jks -alias solitaire \
+     -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Add four repository secrets (Settings, Secrets and variables, Actions):
+
+   | Secret                      | Value                                                   |
+   |-----------------------------|---------------------------------------------------------|
+   | `ANDROID_KEYSTORE_BASE64`   | The keystore, as base64: `base64 -w0 solitaire-release.jks` |
+   | `ANDROID_KEYSTORE_PASSWORD` | The keystore's password                                 |
+   | `ANDROID_KEY_ALIAS`         | `solitaire` (the `-alias` above)                        |
+   | `ANDROID_KEY_PASSWORD`      | The key's password (the same as the keystore's, for keystores `keytool` makes by default) |
+
+A local build signs with the release key too when given `ANDROID_KEYSTORE_PATH` (the keystore file)
+and the other three as environment variables.
+
+To build it yourself, with the Android SDK and NDK installed (`ANDROID_HOME` and
+`ANDROID_NDK_HOME` set), JDK 17 or newer, and `cargo install cargo-ndk`:
+
+```shell
+rustup target add aarch64-linux-android
+cargo ndk -t arm64-v8a -P 26 -o android/app/src/main/jniLibs build --profile mobile -p bevy-solitaire-mobile
+cd android
+./gradlew assembleRelease
+```
+
+The APK lands in `android/app/build/outputs/apk/release/`.
+
 ## Code layout
 
 | File            | Purpose                                                                 |
 |-----------------|-------------------------------------------------------------------------|
+| `src/lib.rs`    | Builds and runs the app; `src/main.rs` (desktop, web) and `mobile/` (Android) call it. |
 | `src/cards.rs`  | Cards, ranks, suits and decks.                                          |
 | `src/game.rs`   | The game model shared by every game: piles, the board, moves, undo and saving (unit tested). |
 | `src/games/`    | Each game's rules (unit tested), and the list of games.                 |
@@ -152,7 +199,10 @@ Run the tests for the game rules with `cargo test`.
 | `src/menu.rs`   | The main menu, and the win, best times and about screens.              |
 | `src/progress.rs` | Saving and resuming the last game of each kind.                       |
 | `src/stats.rs`  | Games won and the five best times for each game.                        |
+| `src/icon.rs`   | The window icon on desktop.                                             |
 | `src/links.rs`  | Buttons that open web pages.                                            |
+| `mobile/`       | The Android library (`libsolitaire.so`) the app loads.                  |
+| `android/`      | The Android app (Gradle project) that packages the library and assets into an APK. |
 | `src/storage.rs` | Saving text in local storage (web) or the config folder (desktop).     |
 | `src/settings.rs` | Settings (card art, table color, lighting), saving them, and their panel. |
 
